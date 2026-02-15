@@ -125,3 +125,141 @@ export COMPOSER_MEMORY_LIMIT=-1
 #}
 #shopt -s extdebug
 #trap prod_command_trap DEBUG
+
+# added by Snowflake SnowSQL installer v1.2
+export PATH=/Applications/SnowSQL.app/Contents/MacOS:$PATH
+
+# Snowflake
+alias snowsql=/Applications/SnowSQL.app/Contents/MacOS/snowsql
+
+alias cdr='cd ~/repos'
+alias cdrn='cd ~/repos/notes'
+alias cdg='cd ~/repos/getalternative'
+alias cdga='cd ~/repos/getalternative/automation'
+alias cdgpb='cd ~/repos/getalternative/prod-blue-env-config'
+alias cdgs='cd ~/repos/getalternative/staging-env-config'
+alias cdgd='cd ~/repos/getalternative/demo-env-config'
+alias cdgt='cd ~/repos/getalternative/test-env-config'
+
+# ============================================
+# N2 SOLUTIONS ADDITIONS
+# ============================================
+alias cdn='cd ~/repos/n2solutionsio'
+# N2 Directory shortcuts (cdn already exists)
+alias cdnh='cd ~/repos/n2solutionsio/hub'
+alias cdnw='cd ~/repos/n2solutionsio/n2solutions.io'
+alias cdni='cd ~/repos/n2solutionsio/infrastructure'
+alias cdo='cd ~/Documents/Obsidian\ Vault'
+
+# Cursor - use 'code' like VS Code
+alias code='cursor'
+
+# Claude Code
+alias cc='claude'
+alias ccr='claude --resume'
+
+# 1Password - Load N2 secrets into environment
+n2secrets() {
+    echo "Loading N2 Solutions secrets..."
+    export ANTHROPIC_API_KEY=$(op read "op://n2solutions/Anthropic API/credential" 2>/dev/null) && echo "  ✓ ANTHROPIC_API_KEY" || echo "  ✗ ANTHROPIC_API_KEY not found"
+    export GITHUB_TOKEN=$(op read "op://n2solutions/claude-desktop-github-token/credential" 2>/dev/null) && echo "  ✓ GITHUB_TOKEN" || echo "  ✗ GITHUB_TOKEN not found"
+    export PROXMOX_PASSWORD=$(op read "op://homelab/ProxMox Login/password" 2>    /dev/null) && echo "  ✓ PROXMOX_PASSWORD" || echo "  ✗ PROXMOX_PASSWORD not found" 
+    export PROXMOX_TOKEN_SECRET=$(op read "op://homelab/proxmox-automation-token-secret/Secret" 2>/dev/null) && echo "  ✓ PROXMOX_TOKEN_SECRET" || echo "  ✗ PROXMOX_TOKEN_SECRET not found"
+    export CLOUDFLARE_API_TOKEN=$(op read "op://n2solutions/Cloudflare API/credential" 2>/dev/null) && echo "  ✓ CLOUDFLARE_API_TOKEN" || echo "  ✗ CLOUDFLARE_API_TOKEN not found"
+    export UNIFI_API=$(op item get "unifi-terraform-env" --vault homelab --fields label=UNIFI_API 2>/dev/null) && echo "  ✓ UNIFI_API" || echo "  ✗ UNIFI_API not found"
+    export UNIFI_USERNAME=$(op read "op://homelab/unifi-terraform-env/username" 2>/dev/null) && echo "  ✓ UNIFI_USERNAME" || echo "  ✗ UNIFI_USERNAME not found"
+    export UNIFI_PASSWORD=$(op read "op://homelab/unifi-terraform-env/password" 2>/dev/null) && echo "  ✓ UNIFI_PASSWORD" || echo "  ✗ UNIFI_PASSWORD not found"
+    export UNIFI_INSECURE=true
+    echo "Done."
+}
+
+# Auto-load secrets on shell startup (requires 1Password auth if session expired)
+n2secrets
+
+export GITHUB_PERSONAL_ACCESS_TOKEN=$GITHUB_TOKEN
+
+# Quick Claude Code in directory
+ccd() {
+    cd "${1:-.}" && claude
+}
+
+# Create new repo in n2solutionsio org
+n2repo() {
+    if [ -z "$1" ]; then
+        echo "Usage: n2repo <repo-name> [--private]"
+        return 1
+    fi
+    local visibility="${2:---public}"
+    cd ~/repos/n2solutionsio
+    gh repo create "n2solutionsio/$1" "$visibility" --clone
+    cd "$1"
+}
+alias k='kubectl'
+alias clean-kube-jobs='kubectl delete jobs -n alternative --field-selector status.successful=1'
+alias egrep='egrep --color=auto'
+alias fgrep='fgrep --color=auto'
+alias forward-dagit='kubectl port-forward svc/dagster-app-dagit -n alternative 8080:80'
+alias forward-rabbit='kubectl -n rabbitmq port-forward alt-amqp-server-0 15672:15672'
+alias forward-roach='kubectl -n cockroachdb port-forward cockroachdb-0 26257:26257'
+alias forward-roach-console='kubectl -n cockroachdb port-forward service/cockroachdb-public 8080:8080'
+alias grep='grep --color=auto'
+alias l.='ls -d .* --color=auto'
+alias ll='ls -l --color=auto'
+alias ls='ls --color=auto'
+export PATH="/opt/homebrew/sbin:$PATH"
+export PATH="${PATH}:${HOME}/.krew/bin"
+
+
+# The next line updates PATH for the Google Cloud SDK.
+if [ -f '/Users/nicknarcise/Downloads/google-cloud-sdk/path.zsh.inc' ]; then . '/Users/nicknarcise/Downloads/google-cloud-sdk/path.zsh.inc'; fi
+
+# The next line enables shell command completion for gcloud.
+if [ -f '/Users/nicknarcise/Downloads/google-cloud-sdk/completion.zsh.inc' ]; then . '/Users/nicknarcise/Downloads/google-cloud-sdk/completion.zsh.inc'; fi
+
+# Created by `pipx` on 2024-08-10 15:25:21
+export PATH="$PATH:/Users/nicknarcise/.local/bin"
+#if [ -f "/Users/nicknarcise/.config/fabric/fabric-bootstrap.inc" ]; then . "/Users/nicknarcise/.config/fabric/fabric-bootstrap.inc"; fi
+
+# Golang environment variables
+export GOROOT=$(brew --prefix go)/libexec
+export GOPATH=$HOME/go
+export PATH=$GOPATH/bin:$GOROOT/bin:$HOME/.local/bin:$PATH
+
+# Define the base directory for Obsidian notes
+obsidian_base="/Users/nicknarcise/Documents/Obsidian\ Vault/"
+
+# Loop through all files in the ~/.config/fabric/patterns directory
+for pattern_file in ~/.config/fabric/patterns/*; do
+    # Get the base name of the file (i.e., remove the directory path)
+    pattern_name=$(basename "$pattern_file")
+
+    # Unalias any existing alias with the same name
+    unalias "$pattern_name" 2>/dev/null
+
+    # Define a function dynamically for each pattern
+    eval "
+    $pattern_name() {
+        local title=\$1
+        local date_stamp=\$(date +'%Y-%m-%d')
+        local output_path=\"\$obsidian_base/\${date_stamp}-\${title}.md\"
+
+        # Check if a title was provided
+        if [ -n \"\$title\" ]; then
+            # If a title is provided, use the output path
+            fabric --pattern \"$pattern_name\" -o \"\$output_path\"
+        else
+            # If no title is provided, use --stream
+            fabric --pattern \"$pattern_name\" --stream
+        fi
+    }
+    "
+done
+
+yt() {
+    local video_link="$1"
+    fabric -y "$video_link" --transcript
+}
+
+### MANAGED BY RANCHER DESKTOP START (DO NOT EDIT)
+export PATH="/Users/nicknarcise/.rd/bin:$PATH"
+### MANAGED BY RANCHER DESKTOP END (DO NOT EDIT)
