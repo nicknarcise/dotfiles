@@ -158,11 +158,33 @@ alias code='cursor'
 alias cc='claude'
 alias ccr='claude --resume'
 
+# Launch Claude Code under the restricted, read-only cluster identity (no Secrets).
+# Mints a fresh 8h token with YOUR admin creds, hands the agent the scoped
+# kubeconfig, and drops the GitHub token from its env so gh falls back to the
+# keyring. (Proxmox/UniFi/etc. secrets still leak via inherited env until the
+# agent runs in a real sandbox — see docs/agent-identity-security-model.md Step 0.)
+claude-agent() {
+  local kc="$HOME/.kube/claude-agent.config"
+  local tok server ca
+  tok=$(kubectl create token claude-agent -n claude-agent --duration=8h) \
+    || { echo "claude-agent: token mint failed (need admin kubeconfig)"; return 1; }
+  server=$(kubectl config view --minify -o jsonpath='{.clusters[0].cluster.server}')
+  ca=$(kubectl config view --minify --flatten -o jsonpath='{.clusters[0].cluster.certificate-authority-data}')
+  kubectl --kubeconfig "$kc" config set-cluster homelab-k3s --server="$server" >/dev/null
+  kubectl --kubeconfig "$kc" config set clusters.homelab-k3s.certificate-authority-data "$ca" >/dev/null
+  kubectl --kubeconfig "$kc" config set-credentials claude-agent --token="$tok" >/dev/null
+  kubectl --kubeconfig "$kc" config set-context homelab-k3s \
+    --cluster=homelab-k3s --user=claude-agent --namespace=ai-org >/dev/null
+  kubectl --kubeconfig "$kc" config use-context homelab-k3s >/dev/null
+  chmod 600 "$kc"
+  KUBECONFIG="$kc" env -u GITHUB_TOKEN -u GITHUB_PERSONAL_ACCESS_TOKEN claude "$@"
+}
+
 # 1Password - Load N2 secrets into environment
 n2secrets() {
     echo "Loading N2 Solutions secrets..."
     export ANTHROPIC_API_KEY=$(op read "op://n2solutions/Anthropic API/credential" 2>/dev/null) && echo "  ✓ ANTHROPIC_API_KEY" || echo "  ✗ ANTHROPIC_API_KEY not found"
-    export GITHUB_TOKEN=$(op read "op://n2solutions/claude-desktop-github-token/credential" 2>/dev/null) && echo "  ✓ GITHUB_TOKEN" || echo "  ✗ GITHUB_TOKEN not found"
+    export GITHUB_TOKEN=$(op read "op://homelab-ops/n2-orchestrator Github Classic PAT/token" 2>/dev/null) && echo "  ✓ GITHUB_TOKEN" || echo "  ✗ GITHUB_TOKEN not found"
     export PROXMOX_PASSWORD=$(op read "op://homelab/ProxMox Login/password" 2>    /dev/null) && echo "  ✓ PROXMOX_PASSWORD" || echo "  ✗ PROXMOX_PASSWORD not found" 
     export PROXMOX_TOKEN_SECRET=$(op read "op://homelab/proxmox-automation-token-secret/Secret" 2>/dev/null) && echo "  ✓ PROXMOX_TOKEN_SECRET" || echo "  ✗ PROXMOX_TOKEN_SECRET not found"
     export CLOUDFLARE_API_TOKEN=$(op read "op://n2solutions/Cloudflare API/credential" 2>/dev/null) && echo "  ✓ CLOUDFLARE_API_TOKEN" || echo "  ✗ CLOUDFLARE_API_TOKEN not found"
